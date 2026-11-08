@@ -209,7 +209,7 @@ class Diagram:
 # 5.1 架構圖
 # =====================================================================
 def architecture():
-    d = Diagram(1180, 954, "「用得了」架構", "① 城市通 App 開啟 → ②「用得了」微服務 → ③ App 原生能力；資料來自 data.taipei 與公運處公車資料")
+    d = Diagram(1180, 1004, "「用得了」架構", "① 城市通 App 開啟 → ②「用得了」微服務 → ③ App 原生能力；資料來自 data.taipei 與公運處公車資料")
     user = d.box(250, 110, ["長輩・視障者・聽障者"], "user", pill=True, w=230)
 
     d.group(40, 150, 780, 128, "① 城市通 App", "gray")
@@ -218,38 +218,40 @@ def architecture():
     d.edge([user.side("b"), svc.side("t")])
     d.edge([svc.side("r"), wv.side("l")])
 
-    d.group(40, 330, 780, 266, "②「用得了」微服務")
+    d.group(40, 330, 780, 316, "②「用得了」微服務")
     pages = d.box(610, 400, ["前端頁面 M1～M17", "根目錄・Next.js 16", "React 19・Tailwind 4・Vercel 東京"], "ours", w=330)
-    data = d.box(170, 526, ["前端內建資料（斷網可用）", "services.json：服務清單 31 筆", "walk/：步行路網（OSM）", "開發時下載一次，不呼叫路線服務"], "ours", w=250)
+    data = d.box(170, 526, ["前端內建資料（斷網可用）", "services.json：服務清單 32 筆", "walk/：步行路網（OSM）", "開發時下載一次，不呼叫路線服務"], "ours", w=250)
     bridge = d.box(420, 515, ["bridge.ts・elder.ts", "呼叫 App 能力", "一般瀏覽器改用 mock"], "ours", w=220)
-    api = d.box(680, 526, ["後端 Route Handlers", "/api/opendata：白名單代理", "Big5・ODS・TWD97・CDN 快取", "/api/bus：公車預估到站"], "ours", w=250)
-    od = d.db(1000, 462, ["data.taipei", "開放資料 37 個來源"], w=220)
-    busdb = d.db(1000, 584, ["公運處公車資料", "路線・站牌・預估到站"], w=220)
+    api = d.box(680, 554, ["後端 Route Handlers", "/api/opendata：37 個開放資料來源", "/api/bus：路線・站牌・預估到站",
+                         "白名單（防 SSRF）・解決 CORS", "Big5・ODS・TWD97・gzip → JSON",
+                         "快取・同時請求只抓一次上游", "上游失敗時回舊資料（stale）"], "ours", w=250)
+    od = d.db(1000, 500, ["data.taipei", "開放資料 37 個來源"], w=220)
+    busdb = d.db(1000, 612, ["公運處公車資料", "路線・站牌・預估到站"], w=220)
     d.edge([wv.side("b"), pages.side("t")], "HTTPS 載入網頁", (610, 304))
     bus_y = 466
     d.edge([pages.side("b"), (610, bus_y), (170, bus_y), data.side("t")])
     d.edge([(610, bus_y), (420, bus_y), bridge.side("t")])
     d.edge([(610, bus_y), (680, bus_y), api.side("t")], "fetch", (680, 446))
-    d.edge([(api.right, 504), (870, 504), (870, 462), (od.left, 462)], "HTTPS", (837, 504))
-    d.edge([(api.right, 548), (870, 548), (870, 584), (busdb.left, 584)], "HTTPS", (837, 548))
+    d.edge([(api.right, 520), (870, 520), (870, 500), (od.left, 500)], "HTTPS", (837, 520))
+    d.edge([(api.right, 592), (870, 592), (870, 612), (busdb.left, 612)], "HTTPS", (837, 592))
 
-    d.group(40, 632, 1100, 268, "③ App 原生能力", "gray")
-    lis = d.box(420, 706, ["flutterObject ⇄ TPWebMessageListener", "依訊息名稱分派給 Handler，再回覆網頁"], "official", w=340)
-    d.edge([bridge.side("b"), lis.side("t")], "postMessage 雙向溝通", (440, 606), dashed=True, both=True, label_side="r")
-    row_y = 830
+    d.group(40, 682, 1100, 268, "③ App 原生能力", "gray")
+    lis = d.box(420, 756, ["flutterObject ⇄ TPWebMessageListener", "依訊息名稱分派給 Handler，再回覆網頁"], "official", w=340)
+    d.edge([bridge.side("b"), lis.side("t")], "postMessage 雙向溝通", (440, 662), dashed=True, both=True, label_side="r")
+    row_y = 880
     handlers = [
         ("speak", "flutter_tts", "語音朗讀"), ("a11y_state", "報讀軟體", "系統字級"), ("haptic", "HapticFeedback", "震動回饋"),
-        ("open_external", "url_launcher", "LINE・簡訊"), ("listen", "speech_to_text", "只在手機上辨識"),
+        ("open_external", "url_launcher", "LINE・簡訊・地圖"), ("listen", "speech_to_text", "只在手機上辨識"),
         ("reminder", "local_notifications", "排程手機通知"),
     ]
     built = d.box(165, row_y, ["內建 Handler（官方）", "userinfo・location", "phone_call・1999agree", "open_link・launch_map", "notify・qr_code_scan"], "official", w=220)
     xs = [358 + i * 146 for i in range(6)]
     boxes = [d.box(x, row_y, list(h), "ours", w=134) for x, h in zip(xs, handlers)]
-    fan_y = 752
+    fan_y = 802
     d.edges.append(f'<path d="M{lis.cx},{lis.bottom} V{fan_y} M{built.cx},{fan_y} H{xs[-1]}" fill="none" stroke="{C["gray400"]}" stroke-width="1.8"/>')
     for b in [built] + boxes:
         d.edge([(b.cx, fan_y), b.side("t")])
-    d.legend(40, 926, [("ours", "我們新增或修改"), ("official", "城市通原有"), ("data", "外部開放資料"), ("user", "使用者")])
+    d.legend(40, 976, [("ours", "我們新增或修改"), ("official", "城市通原有"), ("data", "外部開放資料"), ("user", "使用者")])
     d.save("architecture.svg")
 
 

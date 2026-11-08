@@ -476,7 +476,7 @@
         │ HTTPS 載入網頁
 ② 「用得了」微服務（根目錄・Next.js 16・React 19・Tailwind 4・Vercel 東京）
    前端頁面 M1～M17
-   ├ services.json：M3 服務清單 31 筆（打包在前端，斷網可用）
+   ├ services.json：M3 服務清單 32 筆（打包在前端，斷網可用）
    ├ public/walk/：步行路網（OSM，開發時下載一次；路線在手機上算，斷網可用）
    ├ bridge.ts・elder.ts：呼叫 App 能力；一般瀏覽器改用 mock
    └ 後端 Route Handlers

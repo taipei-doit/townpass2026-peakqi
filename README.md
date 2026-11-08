@@ -103,7 +103,7 @@
 | M0 | （App 端） | App 端橋接：朗讀、震動、無障礙狀態、開啟外部 App、裝置端語音辨識 | ✅ |
 | M1 | `/`、`/mode` | 首頁與模式：6 個大按鈕、重陽禮金提醒、固定的 1999／1966／求助；「都還好／看不清楚／聽不清楚」三種模式，可調整唸的速度 | ✅ |
 | M2 | `/find` | 找服務：打字、點選分類、說話（點一下開始、再點一下停止），用關鍵字比對（頁面打開後斷網也能用，見下方「斷網」） | ✅ |
-| M3 | `src/data/services.json` | 服務清單：跨局處的開源 JSON（`phrases`、`alt_channels`、`audience`、`source`、`verified`），目前 31 筆 | ✅ |
+| M3 | `src/data/services.json` | 服務清單：跨局處的開源 JSON（`phrases`、`alt_channels`、`audience`、`source`、`verified`），目前 32 筆 | ✅ |
 | M4 | `/health` | 我要看醫生：聯醫掛號、叫車、1966 一次列出；聽不清楚模式加看診溝通卡、手語翻譯。**看完醫生之後**：選回診或領慢性病連續處方箋的日子，前一天晚上 7 點跳出手機通知（斷網也會響），並可「傳給家人知道」 | ✅ |
 | M5 | `/ride` | 我要叫車：最多兩題，分流到復康巴士、長照交通接送、敬老計程車；每個結果都有「訂不到車怎麼辦？」，依序列出下一個選項，最後是打給家人 | ✅ |
 | M6 | `/benefits` | 我的權益：最上面是「很多人不知道的權益」（老人健保費補助、長照交通接送、照顧家人），接著是重陽禮金（「還沒收到嗎？」，可以「提醒我申請」）、敬老卡、公費疫苗、老人健檢，依生日與戶籍自動判斷 | ✅ |
@@ -159,11 +159,11 @@
         │ HTTPS 載入網頁
 ② 「用得了」微服務（根目錄・Next.js 16・React 19・Tailwind 4・Vercel 東京）
    前端頁面 M1～M17
-   ├ services.json：M3 服務清單 31 筆（打包在前端，斷網可用）
+   ├ services.json：M3 服務清單 32 筆（打包在前端，斷網可用）
    ├ public/walk/：步行路網（OSM，開發時下載一次；路線在手機上算，斷網可用）
    ├ bridge.ts・elder.ts：呼叫 App 能力；一般瀏覽器改用 mock
    └ 後端 Route Handlers
-       ├ /api/opendata：白名單代理、Big5 轉碼、ODS 解析、TWD97 換算、CDN 快取 ──HTTPS──► data.taipei（37 個來源）
+       ├ /api/opendata：白名單代理（防 SSRF）、Big5 轉碼、ODS 解析、TWD97 換算、CDN 快取、上游失敗回舊資料 ──HTTPS──► data.taipei（37 個來源）
        └ /api/bus：路線、站牌、預估到站（M16）──HTTPS──► 公運處公車資料（白名單 6 個網址）
         │ postMessage 雙向溝通
 ③ App 原生能力：flutterObject ⇄ TPWebMessageListener，依訊息名稱分派
@@ -206,9 +206,11 @@ GET /api/opendata                                    列出可用來源
 GET /api/opendata/<id>?near=緯度,經度&radius=500&limit=20&q=關鍵字
 ```
 
-- 只代理 `src/lib/opendata/sources.ts` 登記的來源（白名單），不接受任意網址
+- 只代理 `src/lib/opendata/sources.ts` 登記的來源（白名單），不接受任意網址：如果網址由請求決定，別人就能拿我們的伺服器當跳板，去存取任意網站或內部網路（SSRF）
 - 統一轉成 JSON（含 .ods 試算表，用 Node 內建 zlib 解壓，不需要套件），TWD97 座標換算為 WGS84，可依位置篩選附近的點（附 `distance` 公尺），或用 `q` 依行政區等文字篩選
-- 依來源更新頻率設定 CDN 快取（`s-maxage`），上游暫時失敗時回傳最近一次的資料（`stale: true`）
+- 兩層快取：CDN 快取（`s-maxage`，依來源更新頻率設定）＋伺服器程序內快取（`src/lib/opendata/cache.ts`）
+- 同一份資料同時有多個請求時，只向 data.taipei 抓一次，其他請求等同一個結果，避免第一次載入時一起打上游
+- 上游暫時失敗時，回傳最近一次的資料並標記 `stale: true`，服務不會因為 data.taipei 掛掉而中斷
 
 ### 公車 API（M16）
 
@@ -220,7 +222,8 @@ GET /api/bus/stops?city=tpe&route=16111        一條路線兩個方向的站牌
 GET /api/bus/eta?t=tpe:16111:15276,…           預估到站（一次最多 4 組，只回這幾筆）
 ```
 
-- 資料是臺北市公運處的 blob（白名單 6 個固定網址），用 Node 內建 `zlib` 解壓，不需要套件，也不需要 TDX 金鑰。
+- 資料是臺北市公運處的 blob（白名單 6 個固定網址），用 Node 內建 `zlib` 解壓，不需要套件，也不需要 TDX 金鑰。檔案是 gzip，但回應沒有標 `Content-Encoding`、也沒有 CORS 標頭，瀏覽器不會自動解壓，所以一定要經過後端。
+- 和開放資料代理一樣：同時多個請求只抓一次上游；上游失敗時回傳舊資料（`stale: true`）。
 - 路線、站牌快取一天；預估到站上游每 15～20 秒更新，伺服器快取 20 秒、CDN 15 秒；網頁端查詢一律 `cache: "no-store"`，斷網時不會把舊時間當成新的。
 - 方向看站牌檔的 `goBack`；特殊值 `-1`～`-4` 依公運處 API 說明文件 V6.3 換成「還沒發車」「末班車已經過了」等說法。
 

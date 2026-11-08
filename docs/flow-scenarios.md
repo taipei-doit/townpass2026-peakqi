@@ -336,7 +336,7 @@ App 的測試帳號 [`townpass/assets/mock_data/account.json`](../townpass/asset
 
 - [`src/components/elder/FindScreen.tsx`](../src/components/elder/FindScreen.tsx)：畫面
 - [`src/lib/elder/match.ts`](../src/lib/elder/match.ts)：比對（有單元測試）
-- [`src/data/services.json`](../src/data/services.json)：31 筆服務與長輩說法
+- [`src/data/services.json`](../src/data/services.json)：32 筆服務與長輩說法
 - [`src/lib/townpass/elder.ts`](../src/lib/townpass/elder.ts)：`listen`
 - App 端：[`elder_mode_message_handlers.dart`](../townpass/lib/util/web_message_handler/elder_mode_message_handlers.dart)、[`elder_mode_platform.dart`](../townpass/lib/util/web_message_handler/elder_mode_platform.dart)、[`elder_mode_config.dart`](../townpass/lib/util/elder_mode_config.dart)（`listen` 只開放信任網域）
 
